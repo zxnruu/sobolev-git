@@ -1,273 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using sobolev.Devices;
+using sobolev.Models;
+using sobolev.Devices;
+using sobolev.Models;
 
-namespace SmartHomeSystem
+namespace sobolev
 {
-    // Интерфейсы (Interfaces)
-    public interface ISwitchable
-    {
-        void TurnOn();
-        void TurnOff();
-        bool IsOn { get; }
-    }
-
-    public interface ISensor
-    {
-        double GetReading();
-        string SensorType { get; }
-    }
-
-    public interface INotifiable
-    {
-        void SendNotification(string message);
-    }
-
-    // Абстрактный класс Устройство (Device)
-    public abstract class Device
-    {
-        public string Id { get; protected set; }
-        public string Name { get; protected set; }
-        public string DeviceType { get; protected set; }
-        public DateTime InstallationDate { get; protected set; }
-
-        protected Device(string id, string name, string deviceType)
-        {
-            if (string.IsNullOrEmpty(id))
-                throw new ArgumentException("ID устройства не может быть пустым");
-
-            if (string.IsNullOrEmpty(name))
-                throw new ArgumentException("Название устройства не может быть пустым");
-
-            Id = id;
-            Name = name;
-            DeviceType = deviceType;
-            InstallationDate = DateTime.Now;
-        }
-
-        public abstract string GetDeviceInfo();
-
-        public virtual void TestDevice()
-        {
-            Console.WriteLine($"Тестирование устройства: {Name} ({DeviceType})");
-        }
-    }
-
-    // Конкретные классы устройств (Concrete device classes)
-    public class Lighting : Device, ISwitchable
-    {
-        public bool IsOn { get; private set; }
-        public int Brightness { get; private set; }
-        public string Color { get; private set; }
-
-        public Lighting(string id, string name, string color = "Белый")
-            : base(id, name, "Освещение")
-        {
-            Color = color;
-            Brightness = 0;
-            IsOn = false;
-        }
-
-        public void TurnOn()
-        {
-            if (IsOn)
-                throw new InvalidOperationException("Свет уже включен");
-
-            IsOn = true;
-            Brightness = 100;
-            Console.WriteLine($"{Name} включен с цветом {Color}");
-        }
-
-        public void TurnOff()
-        {
-            if (!IsOn)
-                throw new InvalidOperationException("Свет уже выключен");
-
-            IsOn = false;
-            Brightness = 0;
-            Console.WriteLine($"{Name} выключен");
-        }
-
-        public void SetBrightness(int brightness)
-        {
-            if (brightness < 0 || brightness > 100)
-                throw new ArgumentOutOfRangeException(nameof(brightness), "Яркость должна быть от 0 до 100");
-
-            if (!IsOn)
-                throw new InvalidOperationException("Нельзя установить яркость при выключенном свете");
-
-            Brightness = brightness;
-            Console.WriteLine($"{Name} яркость установлена на {brightness}%");
-        }
-
-        public override string GetDeviceInfo()
-        {
-            return $"Устройство освещения: {Name} (ID: {Id}), Статус: {(IsOn ? "Вкл" : "Выкл")}, " +
-                   $"Яркость: {Brightness}%, Цвет: {Color}, Установлено: {InstallationDate:yyyy-MM-dd}";
-        }
-    }
-
-    public class Thermostat : Device, ISwitchable, ISensor
-    {
-        public bool IsOn { get; private set; }
-        public double CurrentTemperature { get; private set; }
-        public double TargetTemperature { get; private set; }
-        public string SensorType => "Температура";
-
-        public Thermostat(string id, string name, double initialTemp = 20.0)
-            : base(id, name, "Термостат")
-        {
-            CurrentTemperature = initialTemp;
-            TargetTemperature = 22.0;
-            IsOn = true;
-        }
-
-        public void TurnOn()
-        {
-            if (IsOn)
-                throw new InvalidOperationException("Термостат уже включен");
-
-            IsOn = true;
-            Console.WriteLine($"{Name} включен");
-        }
-
-        public void TurnOff()
-        {
-            if (!IsOn)
-                throw new InvalidOperationException("Термостат уже выключен");
-
-            IsOn = false;
-            Console.WriteLine($"{Name} выключен");
-        }
-
-        public double GetReading()
-        {
-            if (!IsOn)
-                throw new InvalidOperationException("Нельзя получить показания с выключенного термостата");
-
-            // Имитация показаний температуры с некоторой вариацией
-            var random = new Random();
-            CurrentTemperature = TargetTemperature + (random.NextDouble() - 0.5) * 2;
-            return CurrentTemperature;
-        }
-
-        public void SetTargetTemperature(double temperature)
-        {
-            if (temperature < 10 || temperature > 30)
-                throw new ArgumentOutOfRangeException(nameof(temperature), "Температура должна быть между 10°C и 30°C");
-
-            TargetTemperature = temperature;
-            Console.WriteLine($"{Name} целевая температура установлена на {temperature}°C");
-        }
-
-        public override string GetDeviceInfo()
-        {
-            return $"Термостат: {Name} (ID: {Id}), Статус: {(IsOn ? "Вкл" : "Выкл")}, " +
-                   $"Текущая: {CurrentTemperature:F1}°C, Целевая: {TargetTemperature}°C, " +
-                   $"Установлен: {InstallationDate:yyyy-MM-dd}";
-        }
-    }
-
-    public class MotionSensor : Device, ISensor, INotifiable
-    {
-        public bool MotionDetected { get; private set; }
-        public string SensorType => "Движение";
-        private Random _random;
-
-        public MotionSensor(string id, string name)
-            : base(id, name, "Датчик движения")
-        {
-            _random = new Random();
-            MotionDetected = false;
-        }
-
-        public double GetReading()
-        {
-            // Имитация обнаружения движения (30% шанс)
-            MotionDetected = _random.NextDouble() < 0.3;
-            return MotionDetected ? 1 : 0;
-        }
-
-        public void SendNotification(string message)
-        {
-            if (MotionDetected)
-            {
-                Console.WriteLine($"[ОПОВЕЩЕНИЕ] Датчик движения {Name}: {message}");
-            }
-        }
-
-        public override string GetDeviceInfo()
-        {
-            return $"Датчик движения: {Name} (ID: {Id}), Обнаружено движение: {MotionDetected}, " +
-                   $"Установлен: {InstallationDate:yyyy-MM-dd}";
-        }
-
-        public override void TestDevice()
-        {
-            base.TestDevice();
-            GetReading(); // Обновление статуса движения
-            if (MotionDetected)
-            {
-                SendNotification("Обнаружено движение во время тестирования!");
-            }
-        }
-    }
-
-    public class SecuritySystem : Device, ISwitchable, INotifiable
-    {
-        public bool IsOn { get; private set; }
-        public bool AlarmTriggered { get; private set; }
-
-        public SecuritySystem(string id, string name)
-            : base(id, name, "Система безопасности")
-        {
-            IsOn = false;
-            AlarmTriggered = false;
-        }
-
-        public void TurnOn()
-        {
-            if (IsOn)
-                throw new InvalidOperationException("Система безопасности уже включена");
-
-            IsOn = true;
-            AlarmTriggered = false;
-            Console.WriteLine($"{Name} система безопасности активирована");
-        }
-
-        public void TurnOff()
-        {
-            if (!IsOn)
-                throw new InvalidOperationException("Система безопасности уже выключена");
-
-            IsOn = false;
-            AlarmTriggered = false;
-            Console.WriteLine($"{Name} система безопасности деактивирована");
-        }
-
-        public void TriggerAlarm()
-        {
-            if (!IsOn)
-                throw new InvalidOperationException("Нельзя активировать тревогу при выключенной системе");
-
-            AlarmTriggered = true;
-            SendNotification("Сработала сигнализация! Немедленно проверьте дом!");
-        }
-
-        public void SendNotification(string message)
-        {
-            Console.WriteLine($"[СИГНАЛИЗАЦИЯ] {Name}: {message}");
-        }
-
-        public override string GetDeviceInfo()
-        {
-            return $"Система безопасности: {Name} (ID: {Id}), Статус: {(IsOn ? "Вкл" : "Выкл")}, " +
-                   $"Тревога: {(AlarmTriggered ? "АКТИВНА" : "Неактивна")}, " +
-                   $"Установлена: {InstallationDate:yyyy-MM-dd}";
-        }
-    }
-
-    // Система управления умным домом (Smart Home Management System)
     public class SmartHomeManager
     {
         private List<Device> _devices;
@@ -340,7 +80,7 @@ namespace SmartHomeSystem
                 return;
             }
 
-            Console.WriteLine($"\nУСТРОЙСТВА ТИПА: {deviceType.ToUpper()} ===");
+            Console.WriteLine($"\nУСТРОЙСТВА ТИПА: {deviceType.ToUpper()}");
             foreach (var device in filteredDevices)
             {
                 Console.WriteLine(device.GetDeviceInfo());
@@ -369,12 +109,12 @@ namespace SmartHomeSystem
         public void GetSensorReadings()
         {
             Console.WriteLine("\nПОКАЗАНИЯ ДАТЧИКОВ");
-            foreach (var device in _devices.OfType<ISensor>())
+            foreach (var device in _devices.OfType<sobolev.Interfaces.ISensor>())
             {
                 try
                 {
                     var reading = device.GetReading();
-                    Console.WriteLine($"Датчик {((Device)device).Name}: {reading:F2} ({((ISensor)device).SensorType})");
+                    Console.WriteLine($"Датчик {((Device)device).Name}: {reading:F2} ({((sobolev.Interfaces.ISensor)device).SensorType})");
                     LogAction(((Device)device).Id, $"Получено показание: {reading:F2}");
                 }
                 catch (Exception ex)
@@ -396,7 +136,7 @@ namespace SmartHomeSystem
         {
             if (_deviceLogs.ContainsKey(deviceId))
             {
-                Console.WriteLine($"\n=== ЖУРНАЛ УСТРОЙСТВА {deviceId} ===");
+                Console.WriteLine($"\nЖУРНАЛ УСТРОЙСТВА {deviceId}");
                 foreach (var logEntry in _deviceLogs[deviceId])
                 {
                     Console.WriteLine(logEntry);
@@ -409,7 +149,6 @@ namespace SmartHomeSystem
         }
     }
 
-    // Главный класс программы (Main Program Class)
     class Program
     {
         static void Main(string[] args)
@@ -419,10 +158,9 @@ namespace SmartHomeSystem
             var smartHome = new SmartHomeManager();
             bool running = true;
 
-            // Инициализация демо-устройств
             InitializeDemoDevices(smartHome);
 
-            Console.WriteLine("СИСТЕМА УПРАВЛЕНИЯ УМНЫМ ДОМОМ\n");
+            Console.WriteLine("СИСТЕМА УПРАВЛЕНИЯ УМНЫМ ДОМОМ \n");
 
             while (running)
             {
@@ -572,7 +310,7 @@ namespace SmartHomeSystem
                 var device = smartHome.GetDevice(deviceId);
                 Console.WriteLine($"Управление устройством: {device.Name}");
 
-                if (device is ISwitchable switchable)
+                if (device is sobolev.Interfaces.ISwitchable switchable)
                 {
                     Console.WriteLine("1. Включить");
                     Console.WriteLine("2. Выключить");
